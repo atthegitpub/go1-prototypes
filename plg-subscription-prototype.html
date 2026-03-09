@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Go1 PLG Subscription Prototype</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; background: #f9fafb; color: #111827; font-size: 14px; }
+
+#proto-nav { position: fixed; top: 0; left: 0; right: 0; background: #1e293b; color: white; padding: 8px 16px; display: flex; align-items: center; gap: 6px; z-index: 1000; flex-wrap: wrap; font-size: 12px; }
+#proto-nav .label { color: #94a3b8; margin-right: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+#proto-nav button { background: #334155; border: 1px solid #475569; color: #e2e8f0; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; white-space: nowrap; }
+#proto-nav button:hover { background: #475569; }
+#proto-nav button.active { background: #0ea5e9; border-color: #0ea5e9; color: white; }
+
+.app-wrapper { margin-top: 40px; }
+.go1-shell { display: flex; flex-direction: column; min-height: calc(100vh - 40px); }
+.shell-body { display: flex; flex: 1; }
+.screen { display: none !important; }
+.screen.active { display: flex !important; }
+
+/* Global renewal banner */
+.renewal-banner { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; font-size: 13px; gap: 12px; }
+.renewal-banner-60 { background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1e40af; }
+.renewal-banner-30 { background: #fefce8; border-bottom: 1px solid #fde047; color: #854d0e; }
+.renewal-banner-14 { background: #fef3c7; border-bottom: 1px solid #fbbf24; color: #78350f; }
+.renewal-banner-7  { background: #fef2f2; border-bottom: 1px solid #fca5a5; color: #991b1b; }
+.renewal-banner-content { display: flex; align-items: center; gap: 10px; flex: 1; }
+.renewal-banner-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.renewal-banner-cta { font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; background: none; border: none; color: inherit; }
+.renewal-banner-dismiss { font-size: 18px; line-height: 1; background: none; border: none; cursor: pointer; color: inherit; opacity: 0.5; }
+.renewal-banner-dismiss:hover { opacity: 1; }
+
+/* Sidebar */
+.sidebar { width: 200px; min-width: 200px; background: white; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; padding: 16px 0; }
+.sidebar-logo { padding: 8px 16px 20px; display: flex; align-items: center; gap: 8px; }
+.go1-mark { width: 32px; height: 32px; background: #111827; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 13px; }
+.sidebar-nav { flex: 1; padding: 0 8px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #374151; cursor: pointer; margin-bottom: 2px; font-size: 13px; }
+.nav-item:hover { background: #f3f4f6; }
+.nav-item.active { background: #f0fdf4; color: #047857; }
+.nav-section-label { font-size: 11px; color: #9ca3af; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 12px 10px 4px; }
+.sidebar-user { padding: 12px 16px; border-top: 1px solid #f3f4f6; display: flex; align-items: center; gap: 10px; }
+.user-avatar { width: 32px; height: 32px; background: #8b5cf6; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 12px; }
+.user-name { font-size: 13px; font-weight: 500; color: #111827; }
+.user-org { font-size: 11px; color: #9ca3af; }
+
+/* Main */
+.main-content { flex: 1; padding: 32px; background: #f9fafb; overflow-y: auto; }
+h1 { font-size: 24px; font-weight: 600; color: #111827; margin-bottom: 24px; }
+h2 { font-size: 16px; font-weight: 600; color: #111827; margin-bottom: 8px; }
+h3 { font-size: 15px; font-weight: 600; color: #111827; margin-bottom: 12px; }
+
+/* Buttons */
+.btn { padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; border: none; }
+.btn-dark { background: #111827; color: white; }
+.btn-dark:hover { background: #1f2937; }
+.btn-outline { background: white; color: #374151; border: 1px solid #d1d5db; }
+.btn-outline:hover { background: #f9fafb; }
+.btn-danger-outline { background: white; color: #ef4444; border: 1px solid #fca5a5; }
+.btn-danger-outline:hover { background: #fef2f2; }
+.btn-danger { background: #dc2626; color: white; }
+.btn-danger:hover { background: #b91c1c; }
+
+/* Badges */
+.badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; }
+.badge-orange { background: #fef3c7; color: #d97706; }
+.badge-teal { background: white; color: #0d9488; border: 1px solid #99f6e4; }
+.badge-red { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.badge-gray { background: #f3f4f6; color: #6b7280; }
+
+/* Cards */
+.plan-card { background: white; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+.plan-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.plan-name { font-size: 18px; font-weight: 600; }
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.plan-detail-label { font-size: 12px; color: #9ca3af; margin-bottom: 4px; }
+.plan-detail-value { font-size: 14px; font-weight: 500; color: #111827; line-height: 1.4; }
+.plan-actions { display: flex; gap: 10px; }
+.section-card { background: white; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.section-card-header { display: flex; justify-content: space-between; align-items: center; }
+
+/* Banners */
+.banner { padding: 14px 16px; border-radius: 10px; margin-bottom: 20px; display: flex; align-items: flex-start; gap: 12px; line-height: 1.5; }
+.banner-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+.banner-warning { background: #fefce8; border: 1px solid #fde047; }
+.banner-error { background: #fef2f2; border: 1px solid #fca5a5; }
+.banner-info { background: #eff6ff; border: 1px solid #bfdbfe; }
+.banner strong { display: block; margin-bottom: 4px; }
+.banner p { font-size: 13px; margin: 0; }
+.banner-warning p { color: #92400e; }
+.banner-error p { color: #991b1b; }
+.banner-info p { color: #1e40af; }
+
+/* Price change highlight */
+.price-change-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+.price-change-box h4 { font-size: 14px; font-weight: 600; color: #92400e; margin-bottom: 6px; }
+.price-change-box p { font-size: 13px; color: #78350f; line-height: 1.5; margin: 0; }
+
+/* Access warning */
+.access-warning-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 28px; text-align: center; margin-bottom: 24px; }
+.access-warning-box h2 { color: #991b1b; font-size: 20px; margin-bottom: 8px; }
+.access-warning-box p { color: #7f1d1d; font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
+
+/* Plan card state variants */
+.plan-card.is-cancelled { border: 2px solid #fca5a5; background: #fff8f8; }
+.plan-card.is-renewing { border: 2px solid #fbbf24; }
+.plan-card.is-failed { border: 2px solid #fca5a5; }
+.plan-card.is-expired { border: 2px solid #dc2626; background: #fff8f8; }
+
+/* Payment modal */
+.payment-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.payment-form label { font-size: 12px; color: #6b7280; display: block; margin-bottom: 4px; }
+.payment-form input { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; }
+.payment-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Invoices */
+.invoice-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; color: #374151; }
+.invoice-item:last-child { border-bottom: none; }
+.invoice-list { margin-top: 12px; }
+
+/* ======================== */
+/* CHECKOUT SCREEN          */
+/* ======================== */
+.checkout-page { min-height: calc(100vh - 40px); background: white; padding: 32px 40px; }
+.checkout-inner { max-width: 900px; margin: 0 auto; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; color: #6b7280; cursor: pointer; margin-bottom: 24px; font-size: 14px; text-decoration: none; }
+.back-link:hover { color: #374151; }
+.checkout-layout { display: grid; grid-template-columns: 1fr 300px; gap: 32px; }
+.form-section { margin-bottom: 28px; }
+.form-section p { color: #6b7280; font-size: 13px; margin-bottom: 12px; margin-top: 4px; }
+
+select { border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 32px 8px 12px; font-size: 14px; color: #111827; background: white; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+
+.stepper { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.stepper-btn { width: 28px; height: 28px; border: 1px solid #d1d5db; border-radius: 50%; background: white; cursor: pointer; font-size: 18px; color: #374151; display: flex; align-items: center; justify-content: center; line-height: 1; }
+.stepper-btn:hover { background: #f3f4f6; }
+.stepper-value { font-size: 16px; font-weight: 500; min-width: 30px; text-align: center; }
+
+.billing-options { display: flex; gap: 12px; }
+.billing-card { border: 2px solid #e5e7eb; border-radius: 10px; padding: 16px; cursor: pointer; flex: 1; transition: border-color 0.15s; }
+.billing-card:hover { border-color: #9ca3af; }
+.billing-card.selected { border-color: #111827; }
+.billing-card-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.tag-monthly { color: #d97706; }
+.tag-annual { color: #2563eb; }
+.billing-card-price { font-size: 20px; font-weight: 700; color: #111827; }
+.billing-card-period { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.billing-card-savings { font-size: 11px; color: #059669; margin-top: 4px; font-weight: 500; }
+
+.tc-checkbox { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.tc-checkbox input { margin-top: 3px; }
+.tc-checkbox label { font-size: 13px; color: #374151; line-height: 1.5; }
+.tc-checkbox a, .tc-list a { color: #2563eb; }
+.tc-list { list-style: disc; padding-left: 18px; }
+.tc-list li { font-size: 12px; color: #6b7280; line-height: 1.6; margin-bottom: 4px; }
+
+.order-summary { background: white; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; position: sticky; top: 56px; }
+.order-summary h3 { font-size: 16px; margin-bottom: 16px; }
+.order-line { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #374151; }
+.order-line-muted { color: #6b7280; }
+.order-divider { border: none; border-top: 1px solid #e5e7eb; margin: 12px 0; }
+.order-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 16px; }
+.stripe-badge { display: flex; align-items: center; justify-content: center; gap: 6px; color: #9ca3af; font-size: 11px; margin-top: 10px; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: 16px; padding: 28px; max-width: 480px; width: 90%; }
+.modal h2 { font-size: 20px; margin-bottom: 12px; }
+.modal p { color: #6b7280; font-size: 14px; line-height: 1.6; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+.churn-options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.churn-option { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; cursor: pointer; }
+.churn-option:hover { background: #f9fafb; }
+.churn-option.selected { border-color: #111827; background: #f9fafb; }
+.churn-option label { font-size: 14px; color: #374151; cursor: pointer; }
+textarea { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #111827; resize: vertical; min-height: 80px; font-family: inherit; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<!-- Prototype Nav -->
+<div id="proto-nav">
+  <span class="label">Prototype:</span>
+  <button id="nav-s1" onclick="showScreen('s1')">1. Checkout</button>
+  <button id="nav-s2" onclick="showScreen('s2')">2. Plan &amp; Billing</button>
+  <button id="nav-s3" onclick="showScreen('s3')">3. Renewing Soon</button>
+  <button id="nav-s4" onclick="showScreen('s4')">4. Price Change</button>
+  <button id="nav-s5" onclick="showScreen('s5')">5. Cancel Flow</button>
+  <button id="nav-s6" onclick="showScreen('s6')">6. Post-Cancellation</button>
+  <button id="nav-s7" onclick="showScreen('s7')">7. Failed Payment</button>
+  <button id="nav-s8" onclick="showScreen('s8')">8. Limited Access</button>
+</div>
+
+<div class="app-wrapper">
+
+<!-- ==================== -->
+<!-- S1: CHECKOUT         -->
+<!-- ==================== -->
+<div id="s1" class="screen checkout-page">
+  <div class="checkout-inner">
+    <a class="back-link">← Back</a>
+    <div class="checkout-layout">
+      <!-- Left -->
+      <div>
+        <h1>Review your plan</h1>
+
+        <div class="form-section">
+          <h3>Selected plan</h3>
+          <p id="plan-desc">On Essential Select 25 you can swap or add courses at any time from our comprehensive Go1 content library.</p>
+          <select id="plan-selector" onchange="updateCheckout()">
+            <option value="10">Essential Select 10</option>
+            <option value="25" selected>Essential Select 25</option>
+            <option value="50">Essential Select 50</option>
+          </select>
+        </div>
+
+        <div class="form-section">
+          <h3>User licenses</h3>
+          <p>You can always add more users at a later date.</p>
+          <div class="stepper">
+            <button class="stepper-btn" onclick="changeUsers(-1)">−</button>
+            <span class="stepper-value" id="user-count">30</span>
+            <button class="stepper-btn" onclick="changeUsers(1)">+</button>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>Billing cycle</h3>
+          <p>Select the appropriate billing cycle.</p>
+          <div class="billing-options">
+            <div class="billing-card" id="card-monthly" onclick="selectBilling('monthly')">
+              <div class="billing-card-tag tag-monthly">Pay monthly</div>
+              <div class="billing-card-price" id="monthly-price">$1,500 AUD</div>
+              <div class="billing-card-period">Per month, no lock-in</div>
+            </div>
+            <div class="billing-card selected" id="card-annual" onclick="selectBilling('annual')">
+              <div class="billing-card-tag tag-annual">Pay annually</div>
+              <div class="billing-card-price" id="annual-price">$17,100 AUD</div>
+              <div class="billing-card-period">Per year (annual contract, billed monthly)</div>
+              <div class="billing-card-savings" id="annual-savings">Save ~5% vs monthly</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>Terms &amp; Conditions</h3>
+          <div class="tc-checkbox">
+            <input type="checkbox" id="tc-agree">
+            <label for="tc-agree">I agree to the <a href="#">Customer Terms</a>, <a href="#">Privacy Policy</a> and <a href="#">Acceptable Use Policy</a>.</label>
+          </div>
+          <ul class="tc-list">
+            <li>Your subscription renews automatically at the end of each billing period, so there's no interruption to access.</li>
+            <li id="tc-cancel-note">For annual plans, you can cancel at any time — cancellation takes effect at the end of your 12-month contract.</li>
+            <li>You can add additional users at any time. Additional users will be prorated and charged at the time of purchase.</li>
+            <li>Fees may be adjusted with a minimum of 30 days notice before taking effect.</li>
+            <li><a href="#">View our full Terms &amp; Conditions here</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right: Order Summary -->
+      <div>
+        <div class="order-summary">
+          <h3>Order Summary</h3>
+          <div class="order-line"><span class="order-line-muted">Selected Plan</span><span id="sum-plan">Essential Select 25</span></div>
+          <div class="order-line"><span class="order-line-muted">Billing Cycle</span><span id="sum-billing">Annual (monthly billing)</span></div>
+          <div class="order-line"><span class="order-line-muted">Licenses</span><span id="sum-licenses">30 users</span></div>
+          <hr class="order-divider">
+          <div class="order-line"><span class="order-line-muted" id="sum-rate">$57 / month per user</span></div>
+          <div class="order-line"><span class="order-line-muted" id="sum-period-cost">$1,710 / month</span></div>
+          <hr class="order-divider">
+          <div class="order-line"><span class="order-line-muted">Subtotal</span><span id="sum-subtotal">$17,100.00</span></div>
+          <div class="order-line"><span class="order-line-muted">Tax (10%)</span><span id="sum-tax">$1,710.00</span></div>
+          <hr class="order-divider">
+          <div class="order-total"><span>Total</span><span id="sum-total">$18,810.00 AUD</span></div>
+          <button class="btn btn-dark" style="width:100%;padding:12px" onclick="showScreen('s2')">Proceed to payment</button>
+          <div class="stripe-badge">⚡ Powered by stripe</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S2: PLAN & BILLING       -->
+<!-- ======================== -->
+<div id="s2" class="screen go1-shell">
+  <div class="renewal-banner renewal-banner-60" id="s2-banner">
+    <div class="renewal-banner-content">
+      <span>📅</span>
+      <span>Your <strong>Essential Select 25</strong> plan renews in <strong>60 days</strong> on May 9, 2026. You'll be charged $1,650.00 AUD.</span>
+    </div>
+    <div class="renewal-banner-actions">
+      <button class="renewal-banner-cta" onclick="showScreen('s2')">Manage plan</button>
+      <button class="renewal-banner-dismiss" onclick="document.getElementById('s2-banner').style.display='none'">×</button>
+    </div>
+  </div>
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div>
+      <div class="nav-item">🔍 Search</div>
+      <div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div>
+      <div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div>
+      <div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar">JM</div>
+      <div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div>
+    </div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="plan-card">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-teal">Auto-renew</span>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Renewal date</div><div class="plan-detail-value">March 9, 2027</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Annual</div></div>
+        <div><div class="plan-detail-label">Cost</div><div class="plan-detail-value">$57 / user per month<br><span style="font-weight:400;color:#6b7280;font-size:13px">Billed monthly</span></div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showModal('cancel-1')">Manage plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <div><h2>Billing details</h2><p style="font-size:13px;color:#6b7280;margin:0">View and edit your billing details and credit card info.</p></div>
+        <button class="btn btn-outline">Edit</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div>
+        <button class="btn btn-outline">View</button>
+      </div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span>Next invoice</span><span style="color:#6b7280">April 9, 2026</span></div>
+        <div class="invoice-item"><span>March 9, 2026</span><span>$1,881.00</span></div>
+        <div class="invoice-item"><span>February 9, 2026</span><span>$1,881.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S3: RENEWING SOON        -->
+<!-- ======================== -->
+<div id="s3" class="screen go1-shell">
+  <div class="renewal-banner renewal-banner-7" id="s3-banner">
+    <div class="renewal-banner-content">
+      <span>🚨</span>
+      <span><strong>Your plan renews in 7 days</strong> on March 16, 2026. You'll be charged $1,650.00 AUD. Cancel before then if you don't want to renew.</span>
+    </div>
+    <div class="renewal-banner-actions">
+      <button class="renewal-banner-cta" onclick="showModal('cancel-1')">Cancel plan</button>
+      <button class="renewal-banner-cta" onclick="showScreen('s3')" style="margin-left:8px">Manage plan</button>
+      <button class="renewal-banner-dismiss" onclick="document.getElementById('s3-banner').style.display='none'">×</button>
+    </div>
+  </div>
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div><div class="nav-item">🔍 Search</div><div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div><div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div><div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="banner banner-warning" style="padding:18px 20px">
+      <span class="banner-icon" style="font-size:24px">⚠️</span>
+      <div>
+        <strong style="font-size:15px">Your subscription renews in 7 days</strong>
+        <p style="margin-top:6px">Your <strong>Essential Select 25</strong> plan will automatically renew on <strong>March 16, 2026</strong> and you'll be charged <strong>$1,650.00 AUD</strong>. If you'd like to cancel, do so before the renewal date.</p>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn btn-dark" style="font-size:13px;padding:7px 14px" onclick="showModal('cancel-1')">Cancel plan</button>
+          <button class="btn btn-outline" style="font-size:13px;padding:7px 14px">Dismiss</button>
+        </div>
+      </div>
+    </div>
+    <div class="plan-card is-renewing">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-orange">⚡ Renews in 7 days — March 16</span>
+        <span class="badge badge-teal">Auto-renew</span>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Renewal date</div><div class="plan-detail-value">March 16, 2026</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">Cost</div><div class="plan-detail-value">$60 / user per month<br><span style="font-weight:400;color:#6b7280;font-size:13px">Billed monthly</span></div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showModal('cancel-1')">Manage plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <div><h2>Billing details</h2><p style="font-size:13px;color:#6b7280;margin:0">View and edit your billing details and credit card info.</p></div>
+        <button class="btn btn-outline">Edit</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div><button class="btn btn-outline">View</button></div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span>Next invoice</span><span style="color:#6b7280">March 16, 2026</span></div>
+        <div class="invoice-item"><span>February 16, 2026</span><span>$1,650.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S4: PRICE CHANGE         -->
+<!-- ======================== -->
+<div id="s4" class="screen go1-shell">
+  <div class="renewal-banner renewal-banner-30" id="s4-banner">
+    <div class="renewal-banner-content">
+      <span>⚠️</span>
+      <span>Your <strong>Essential Select 25</strong> plan renews in <strong>30 days</strong> on April 9, 2026 — and your price is changing. You'll be charged $2,145.00 AUD (up from $1,650.00).</span>
+    </div>
+    <div class="renewal-banner-actions">
+      <button class="renewal-banner-cta" onclick="showScreen('s4')">View price change</button>
+      <button class="renewal-banner-dismiss" onclick="document.getElementById('s4-banner').style.display='none'">×</button>
+    </div>
+  </div>
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div><div class="nav-item">🔍 Search</div><div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div><div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div><div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="price-change-box">
+      <h4>📣 Upcoming price change</h4>
+      <p>From <strong>April 9, 2026</strong>, your Essential Select 25 plan will increase from <strong>$60/user/month</strong> to <strong>$65/user/month</strong> ($1,950 AUD/month for 30 users). This applies automatically at your next renewal. If you'd like to cancel before this takes effect, you can do so below.</p>
+    </div>
+    <div class="plan-card">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-teal">Auto-renew</span>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Renewal date</div><div class="plan-detail-value">April 9, 2026</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">Cost at next renewal</div><div class="plan-detail-value"><span style="text-decoration:line-through;color:#9ca3af;font-weight:400">$60/user/month</span><br><span style="color:#d97706;font-weight:700;font-size:15px">$65 / user / month</span><br><span style="font-size:12px;color:#d97706">↑ Price increase from April 9 — <a href="#" style="color:#d97706">learn more</a></span></div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showModal('cancel-1')">Manage plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Billing details</h2><p style="font-size:13px;color:#6b7280;margin:0">View and edit your billing details and credit card info.</p></div><button class="btn btn-outline">Edit</button></div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div><button class="btn btn-outline">View</button></div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span>Next invoice — April 9</span><span style="color:#d97706">$2,145.00 (new price)</span></div>
+        <div class="invoice-item"><span>March 9, 2026</span><span>$1,650.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S5: CANCEL (entry)       -->
+<!-- ======================== -->
+<div id="s5" class="screen go1-shell">
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div><div class="nav-item">🔍 Search</div><div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div><div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div><div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="plan-card">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-teal">Auto-renew</span>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Renewal date</div><div class="plan-detail-value">April 9, 2026</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">Cost</div><div class="plan-detail-value">$60 / user per month<br><span style="font-weight:400;color:#6b7280;font-size:13px">Billed monthly</span></div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showModal('cancel-1')">Manage plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Billing details</h2><p style="font-size:13px;color:#6b7280;margin:0">View and edit your billing details and credit card info.</p></div><button class="btn btn-outline">Edit</button></div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div><button class="btn btn-outline">View</button></div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span>Next invoice</span><span style="color:#6b7280">April 9, 2026</span></div>
+        <div class="invoice-item"><span>March 9, 2026</span><span>$1,650.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S6: POST-CANCELLATION    -->
+<!-- ======================== -->
+<div id="s6" class="screen go1-shell">
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div><div class="nav-item">🔍 Search</div><div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div><div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div><div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="banner banner-info" style="padding:18px 20px">
+      <span class="banner-icon" style="font-size:24px">ℹ️</span>
+      <div>
+        <strong style="font-size:15px">Your subscription has been cancelled</strong>
+        <p style="margin-top:6px">Your access to <strong>Essential Select 25</strong> will continue until <strong>April 9, 2026</strong>. After this date your account will enter a restricted access period and content will be unavailable.</p>
+        <button class="btn btn-dark" style="font-size:13px;padding:7px 14px;margin-top:12px" onclick="showScreen('s1')">Reactivate plan</button>
+      </div>
+    </div>
+    <div class="plan-card is-cancelled">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-red">Cancelled</span>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:12px;color:#991b1b;font-weight:600">ACCESS ENDS</div>
+          <div style="font-size:20px;font-weight:700;color:#dc2626">April 9, 2026</div>
+        </div>
+        <div style="font-size:13px;color:#7f1d1d;text-align:right">No further charges.<br>Reactivate any time before<br>access ends to continue.</div>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">What happens next</div><div class="plan-detail-value" style="font-size:12px;color:#6b7280;font-weight:400">Full access → Limited access (Apr 9) → Deactivated (Apr 2027)</div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showScreen('s1')">Reactivate plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div><button class="btn btn-outline">View</button></div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span>March 9, 2026</span><span>$1,650.00</span></div>
+        <div class="invoice-item"><span>February 9, 2026</span><span>$1,650.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S7: FAILED PAYMENT       -->
+<!-- ======================== -->
+<div id="s7" class="screen go1-shell">
+  <div class="renewal-banner renewal-banner-14" id="s7-banner">
+    <div class="renewal-banner-content">
+      <span>🚨</span>
+      <span><strong>Payment failed.</strong> We couldn't charge your card on March 9, 2026. Update your payment details by <strong>April 8, 2026</strong> or your team will lose access to Go1 content.</span>
+    </div>
+    <div class="renewal-banner-actions">
+      <button class="renewal-banner-cta" onclick="showModal('payment-modal')">Update payment details</button>
+      <button class="renewal-banner-dismiss" onclick="document.getElementById('s7-banner').style.display='none'">×</button>
+    </div>
+  </div>
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item">🏠 Home</div><div class="nav-item">🔍 Search</div><div class="nav-item">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item">📊 Insights</div><div class="nav-item">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div><div class="nav-item">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <h1>Plan &amp; Billing</h1>
+    <div class="banner banner-error" style="padding:18px 20px">
+      <span class="banner-icon" style="font-size:24px">⚠️</span>
+      <div>
+        <strong style="font-size:15px">Payment failed — action required</strong>
+        <p style="margin-top:6px">We couldn't process your payment of <strong>$1,650.00 AUD</strong> on March 9, 2026. Update your payment details before <strong>April 8, 2026</strong> to avoid losing access. After that date, content will be unavailable and some features will be restricted.</p>
+        <button class="btn btn-danger" style="font-size:13px;padding:7px 14px;margin-top:12px" onclick="showModal('payment-modal')">Update payment details</button>
+      </div>
+    </div>
+    <div class="plan-card is-failed">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-red">Payment failed</span>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-size:12px;color:#991b1b;font-weight:600;margin-bottom:2px">ACCESS RESTRICTED FROM</div>
+            <div style="font-size:20px;font-weight:700;color:#dc2626">April 8, 2026</div>
+            <div style="font-size:12px;color:#7f1d1d;margin-top:4px">30 days after plan expiry</div>
+          </div>
+          <div style="font-size:13px;color:#7f1d1d;line-height:1.6">
+            <strong style="display:block;margin-bottom:4px">From April 8, your team will lose:</strong>
+            • Access to all Go1 content<br>
+            • Ability to play or assign courses<br>
+            • Insights and reporting<br>
+            <span style="color:#9ca3af;font-size:12px">Admin access to billing remains available</span>
+          </div>
+        </div>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Payment due</div><div class="plan-detail-value" style="color:#dc2626">Overdue — March 9, 2026</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">Cost</div><div class="plan-detail-value">$60 / user per month</div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-danger" onclick="showModal('payment-modal')">Update payment details</button>
+        <button class="btn btn-outline" onclick="showModal('cancel-1')">Cancel plan</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header"><div><h2>Invoices</h2><p style="font-size:13px;color:#6b7280;margin:0">Browse your complete invoice history</p></div><button class="btn btn-outline">View</button></div>
+      <div class="invoice-list">
+        <div class="invoice-item"><span style="color:#dc2626">⚠️ March 9, 2026 — Payment failed</span><span style="color:#dc2626">$1,650.00</span></div>
+        <div class="invoice-item"><span>February 9, 2026</span><span>$1,650.00</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- S8: LIMITED ACCESS       -->
+<!-- ======================== -->
+<div id="s8" class="screen go1-shell">
+  <div class="shell-body">
+  <div class="sidebar">
+    <div class="sidebar-logo"><div class="go1-mark">Go1</div></div>
+    <div class="sidebar-nav">
+      <div class="nav-item" style="opacity:.35">🏠 Home</div>
+      <div class="nav-item" style="opacity:.35">🔍 Search</div>
+      <div class="nav-item" style="opacity:.35">📚 Learning</div>
+      <div class="nav-section-label">Administer</div>
+      <div class="nav-item" style="opacity:.35">📊 Insights</div>
+      <div class="nav-item" style="opacity:.35">🗂 Library</div>
+      <div class="nav-item active">💳 Go1Pay</div>
+      <div class="nav-item" style="opacity:.35">⚙️ Settings</div>
+    </div>
+    <div class="sidebar-user"><div class="user-avatar">JM</div><div class="user-info"><div class="user-name">James Madison</div><div class="user-org">Portalname</div></div></div>
+  </div>
+  <div class="main-content">
+    <div class="access-warning-box">
+      <h2>⛔ Your access is limited</h2>
+      <p>Your Essential Select 25 subscription expired on <strong>March 9, 2026</strong>. Content is no longer accessible for your team. Renew your plan to restore full access.</p>
+      <button class="btn btn-danger" onclick="showScreen('s1')">Renew plan</button>
+    </div>
+    <h1>Plan &amp; Billing</h1>
+    <div class="plan-card">
+      <div class="plan-card-header">
+        <span class="plan-name">Essential Select 25</span>
+        <span class="badge badge-red">Expired</span>
+      </div>
+      <div class="plan-grid">
+        <div><div class="plan-detail-label">User licenses</div><div class="plan-detail-value">30 users</div></div>
+        <div><div class="plan-detail-label">Expired on</div><div class="plan-detail-value" style="color:#dc2626">March 9, 2026</div></div>
+        <div><div class="plan-detail-label">Contract term</div><div class="plan-detail-value">Monthly</div></div>
+        <div><div class="plan-detail-label">Status</div><div class="plan-detail-value" style="color:#dc2626">Limited access — content unavailable</div></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn btn-dark" onclick="showScreen('s1')">Renew plan</button>
+        <button class="btn btn-outline">View plans</button>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+</div><!-- end app-wrapper -->
+
+<!-- ======================== -->
+<!-- CANCEL MODAL: STEP 1    -->
+<!-- ======================== -->
+<div id="cancel-1" class="modal-overlay">
+  <div class="modal">
+    <h2>Cancel your plan?</h2>
+    <p>You're about to cancel <strong>Essential Select 25</strong>. Your access will continue until the end of your current billing period on <strong>April 9, 2026</strong>. After that, your account will enter a restricted access period.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModals()">Keep my plan</button>
+      <button class="btn btn-danger-outline" onclick="showModal('cancel-2')">Continue to cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- CANCEL MODAL: STEP 2    -->
+<!-- ======================== -->
+<div id="cancel-2" class="modal-overlay">
+  <div class="modal">
+    <h2>Help us improve</h2>
+    <p>Before you go, we'd love to know why you're cancelling.</p>
+    <div class="churn-options">
+      <div class="churn-option" onclick="selectChurn(this)"><input type="radio" name="churn"><label>It's too expensive</label></div>
+      <div class="churn-option" onclick="selectChurn(this)"><input type="radio" name="churn"><label>The content doesn't meet my needs</label></div>
+      <div class="churn-option" onclick="selectChurn(this)"><input type="radio" name="churn"><label>I'm switching to another provider</label></div>
+      <div class="churn-option" onclick="selectChurn(this)"><input type="radio" name="churn"><label>We no longer need a learning platform</label></div>
+      <div class="churn-option" onclick="selectChurn(this)"><input type="radio" name="churn"><label>Other</label></div>
+    </div>
+    <textarea placeholder="Anything else you'd like to share? (optional)"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModals()">Keep my plan</button>
+      <button class="btn btn-danger-outline" onclick="showModal('cancel-3')">Cancel my plan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- CANCEL MODAL: STEP 3    -->
+<!-- ======================== -->
+<div id="cancel-3" class="modal-overlay">
+  <div class="modal" style="text-align:center">
+    <div style="font-size:48px;margin-bottom:16px">👋</div>
+    <h2>Your plan has been cancelled</h2>
+    <p>Your Essential Select 25 subscription has been cancelled. You'll have full access until <strong>April 9, 2026</strong>. A confirmation has been sent to your email.</p>
+    <div class="modal-actions" style="justify-content:center;margin-top:8px">
+      <button class="btn btn-dark" onclick="closeModals(); showScreen('s6')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- REACTIVATE MODAL        -->
+<!-- ======================== -->
+<div id="reactivate-modal" class="modal-overlay">
+  <div class="modal">
+    <h2>Reactivate your plan?</h2>
+    <p>You're reactivating <strong>Essential Select 25</strong> for <strong>30 users</strong>. Your subscription will resume immediately and you'll be charged <strong>$1,650.00 AUD</strong> today, then monthly on the 9th of each month.</p>
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#166534">
+      ✓ Full access restored immediately for your whole team
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-dark" onclick="closeModals(); showScreen('s2')">Confirm reactivation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== -->
+<!-- PAYMENT UPDATE MODAL    -->
+<!-- ======================== -->
+<div id="payment-modal" class="modal-overlay">
+  <div class="modal">
+    <h2>Update payment details</h2>
+    <p>Enter your new card details. We'll retry your failed payment of <strong>$1,650.00 AUD</strong> immediately.</p>
+    <div class="payment-form">
+      <div>
+        <label>Card number</label>
+        <input type="text" placeholder="1234 5678 9012 3456">
+      </div>
+      <div class="payment-form-row">
+        <div>
+          <label>Expiry date</label>
+          <input type="text" placeholder="MM / YY">
+        </div>
+        <div>
+          <label>CVC</label>
+          <input type="text" placeholder="123">
+        </div>
+      </div>
+      <div>
+        <label>Name on card</label>
+        <input type="text" placeholder="James Madison">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-danger" onclick="closeModals(); showScreen('s2')">Save &amp; retry payment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const plans = {
+  '10': { name: 'Essential Select 10', rate: 75, desc: 'On Essential Select 10 you get up to 10 user licenses with access to the Go1 content library.' },
+  '25': { name: 'Essential Select 25', rate: 60, desc: 'On Essential Select 25 you can swap or add courses at any time from our comprehensive Go1 content library.' },
+  '50': { name: 'Essential Select 50', rate: 50, desc: 'On Essential Select 50 you get our best value rate with full access to the Go1 content library at scale.' }
+};
+
+let users = 30;
+let billing = 'annual';
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('#proto-nav button').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('nav-' + id);
+  if (btn) btn.classList.add('active');
+}
+
+function showModal(id) {
+  closeModals();
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModals() {
+  document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+}
+
+function changeUsers(d) {
+  users = Math.max(1, users + d);
+  document.getElementById('user-count').textContent = users;
+  updateCheckout();
+}
+
+function selectBilling(type) {
+  billing = type;
+  document.getElementById('card-monthly').classList.toggle('selected', type === 'monthly');
+  document.getElementById('card-annual').classList.toggle('selected', type === 'annual');
+  const note = document.getElementById('tc-cancel-note');
+  note.textContent = type === 'monthly'
+    ? 'You can cancel any time. Cancellation takes effect at the end of your current billing period.'
+    : 'For annual plans, you can cancel at any time — cancellation takes effect at the end of your 12-month contract.';
+  updateCheckout();
+}
+
+function updateCheckout() {
+  const plan = plans[document.getElementById('plan-selector').value];
+  const monthly = plan.rate * users;
+  const annual = Math.round(monthly * 12 * 0.95);
+  const annualMonthly = Math.round(plan.rate * 0.95);
+  const savings = Math.round(monthly * 12 - annual);
+
+  document.getElementById('plan-desc').textContent = plan.desc;
+  document.getElementById('monthly-price').textContent = `$${monthly.toLocaleString()} AUD`;
+  document.getElementById('annual-price').textContent = `$${annual.toLocaleString()} AUD`;
+  document.getElementById('annual-savings').textContent = `Save $${savings.toLocaleString()}/yr vs monthly`;
+  document.getElementById('sum-plan').textContent = plan.name;
+  document.getElementById('sum-licenses').textContent = `${users} users`;
+
+  const isMonthly = billing === 'monthly';
+  const subtotal = isMonthly ? monthly : annual;
+  const tax = Math.round(subtotal * 0.1);
+  const total = subtotal + tax;
+
+  document.getElementById('sum-billing').textContent = isMonthly ? 'Monthly (no lock-in)' : 'Annual (billed monthly)';
+  document.getElementById('sum-rate').textContent = isMonthly ? `$${plan.rate} / month per user` : `$${annualMonthly} / month per user (annual rate)`;
+  document.getElementById('sum-period-cost').textContent = isMonthly ? `$${monthly.toLocaleString()} / month` : `$${annual.toLocaleString()} / year`;
+  document.getElementById('sum-subtotal').textContent = `$${subtotal.toLocaleString()}.00`;
+  document.getElementById('sum-tax').textContent = `$${tax.toLocaleString()}.00`;
+  document.getElementById('sum-total').textContent = `$${total.toLocaleString()}.00 AUD`;
+}
+
+function selectChurn(el) {
+  document.querySelectorAll('.churn-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  el.querySelector('input').checked = true;
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModals(); });
+});
+
+showScreen('s1');
+updateCheckout();
+</script>
+</body>
+</html>
